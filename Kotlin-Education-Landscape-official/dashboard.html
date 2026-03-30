@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kotlin in Education | Research Portal</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f6f8fa;
+            --card-bg: #ffffff;
+            --text-color: #24292f;
+            --accent-color: #0969da;
+            --border-color: #d0d7de;
+            --success-color: #1a7f37;
+            --sidebar-width: 280px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        aside {
+            width: var(--sidebar-width);
+            background: #ffffff;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 0;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.02);
+            z-index: 100;
+            transition: width 0.3s ease;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        aside.collapsed {
+            width: 0;
+            padding: 0;
+            border: none;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            background: #ffffff;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            margin: -2rem -2rem 2rem -2rem; /* Negate the main 2rem padding */
+        }
+
+        .menu-toggle {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #57606a;
+            padding: 0.5rem;
+            margin-right: 1rem;
+            display: flex;
+            align-items: center;
+            border-radius: 6px;
+            transition: 0.2s;
+        }
+        .menu-toggle:hover {
+            background: #f6f8fa;
+        }
+        
+        .logo {
+            padding: 0 1.5rem 2rem;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .nav-item {
+            padding: 0.8rem 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+            color: #57606a;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background: rgba(9, 105, 218, 0.05);
+            color: var(--accent-color);
+            border-right: 3px solid var(--accent-color);
+        }
+
+        main {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent-color);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #57606a;
+            margin-top: 0.3rem;
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .chart-wrapper {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-area {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        .filters-bar {
+            background: #ffffff;
+            padding: 1.2rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+            color: #57606a;
+        }
+
+        select,
+        input {
+            width: 100%;
+            padding: 0.6rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-family: inherit;
+        }
+
+        .table-container {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        th {
+            background: #f6f8fa;
+            font-weight: 600;
+            color: #57606a;
+        }
+
+        .badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge.online {
+            background: #e6ffed;
+            color: #1a7f37;
+        }
+
+        .badge.physical {
+            background: #fff8c5;
+            color: #9a6700;
+        }
+
+        .badge.hybrid {
+            background: #ddf4ff;
+            color: #0969da;
+        }
+
+        .price-tag {
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+
+        .price-free {
+            color: var(--success-color);
+        }
+
+        .price-paid {
+            color: #cf222e;
+        }
+
+        .link-btn {
+            padding: 0.4rem 0.8rem;
+            background: var(--accent-color);
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            aside {
+                position: fixed;
+                height: 100vh;
+                transform: translateX(-100%);
+                z-index: 1050;
+                width: 280px;
+                border-right: none;
+                box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+            }
+            aside.mobile-open {
+                transform: translateX(0);
+            }
+            aside.collapsed {
+                width: 280px;
+                transform: translateX(-100%);
+            }
+            main {
+                padding: 1rem;
+            }
+            header {
+                margin: -1rem -1rem 1.5rem -1rem;
+                padding: 1rem;
+            }
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .filter-group {
+                flex-direction: column;
+                align-items: stretch !important;
+            }
+            .filter-group .link-btn {
+                width: 100%;
+                justify-content: center;
+            }
+            .table-container {
+                overflow-x: auto;
+            }
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0,0,0,0.5);
+                z-index: 1040;
+            }
+            .sidebar-overlay.active {
+                display: block;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <aside>
+        <div class="logo" style="display: flex; align-items: center; gap: 8px;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="min-width: 28px; width: 28px; height: 28px; color: var(--accent-color);">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+            </svg>
+            <span style="white-space: normal; line-height: 1.3; font-size: 1.2rem;">Kotlin Education Landscape Report</span>
+        </div>
+        <nav>
+            <div class="nav-item active" onclick="switchView('analytics')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 20px; height: 20px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                </svg>
+                <span>Analytics Overview</span>
+            </div>
+            <div class="nav-item" onclick="switchView('table')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 20px; height: 20px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+                </svg>
+                <span>Research Data</span>
+            </div>
+            <div class="nav-item" onclick="switchView('map')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 20px; height: 20px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+                </svg>
+                <span>Global Map</span>
+            </div>
+        </nav>
+    </aside>
+
+    <main>
+        <header>
+            <button class="menu-toggle" onclick="toggleSidebar()">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 24px; height: 24px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                </svg>
+            </button>
+            <h2 id="pageTitle" style="margin: 0;">Analytics Overview</h2>
+        </header>
+
+        <!-- Analytics View -->
+        <section id="analytics-view" class="view active">
+            <h2>Ecosystem Overview</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-total">0</div>
+                    <div class="stat-label">Total Courses</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-countries">0</div>
+                    <div class="stat-label">Countries Reach</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-platforms">0</div>
+                    <div class="stat-label">Total Platforms</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-top-cat">N/A</div>
+                    <div class="stat-label">Leading Category</div>
+                </div>
+            </div>
+
+            <div class="charts-container" style="margin-top: 2rem;">
+                <div class="chart-wrapper">
+                    <h3>Focus Area Distribution</h3>
+                    <div class="chart-area">
+                        <canvas id="focusChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <h3>Top 10 Countries</h3>
+                    <div class="chart-area">
+                        <canvas id="countryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-container" style="margin-top: 1.5rem;">
+                <div class="chart-wrapper">
+                    <h3>Regional Breakdown</h3>
+                    <div class="chart-area">
+                        <canvas id="regionChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <h3>Academic Level Distribution</h3>
+                    <div class="chart-area">
+                        <canvas id="levelChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Table View -->
+        <section id="table-view" class="view">
+            <h2>Detailed Research Data</h2>
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <label>Search Research</label>
+                    <input type="text" id="searchInput" placeholder="University, Topic, Location...">
+                </div>
+                <div class="filter-group">
+                    <label>Category</label>
+                    <select id="catFilter">
+                        <option value="all">All Categories</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Professional">Professional</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Level</label>
+                    <select id="levelFilter">
+                        <option value="all">All Levels</option>
+                        <option value="Undergraduate">Undergraduate</option>
+                        <option value="Graduate">Graduate</option>
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Source</label>
+                    <select id="sourceFilter">
+                        <option value="all">All Sources</option>
+                        <option value="Official Kotlin Site">Official</option>
+                        <option value="Manual">Manual Additions</option>
+                    </select>
+                </div>
+                <div class="filter-group" style="display: flex; gap: 10px; align-items: flex-end;">
+                    <button class="link-btn" onclick="openModal()"
+                        style="background: #1a7f37; border: none; cursor: pointer; height: 38px; display: flex; align-items: center; gap: 6px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" style="width: 16px; height: 16px;">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        Add Course
+                    </button>
+                    <select id="exportSelect" onchange="handleExport()" style="height: 38px; background: #57606a; color: white; border: none; border-radius: 6px; padding: 0 10px; cursor: pointer;">
+                        <option value="">📥 Export Data...</option>
+                        <option value="json">Export All (JSON)</option>
+                        <option value="csv">Export Manual Additions (CSV)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Modal for Adding Course -->
+            <div id="courseModal"
+                style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+                <div style="background:white; padding:2rem; border-radius:12px; width:400px; max-width:90%;">
+                    <h3>Add New Course</h3>
+                    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:15px;">
+                        <input type="text" id="newUni" placeholder="University Name">
+                        <input type="text" id="newTitle" placeholder="Course Title">
+                        <input type="text" id="newLevel" placeholder="Level (e.g., Undergraduate, Beginner)">
+                        <input type="text" id="newLocation" placeholder="Location (e.g., Online, Global)">
+                        <input type="text" id="newLat" placeholder="Latitude (optional, e.g. 51.5074)">
+                        <input type="text" id="newLng" placeholder="Longitude (optional, e.g. -0.1278)">
+                        <input type="text" id="newLink" placeholder="URL Link">
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <button onclick="saveNewCourse()" class="link-btn" style="border:none; cursor:pointer;">Save
+                            Course</button>
+                        <button onclick="closeModal()" class="link-btn"
+                            style="background:#cf222e; border:none; cursor:pointer;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>Provider</th>
+                            <th>Course Title</th>
+                            <th>Level</th>
+                            <th>Location</th>
+                            <th>Source</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Map View -->
+        <section id="map-view" class="view" style="display: none; height: 100%; flex-direction: column;">
+            <h2>Course Geographical Heatmap</h2>
+            <div id="courseMap" style="flex: 1; min-height: 500px; width: 100%; border-radius: 12px; border: 1px solid var(--border-color); z-index: 1;"></div>
+        </section>
+    </main>
+
+
+    <script>
+        let allData = [];
+        let charts = {};
+        let mapInstance = null;
+        let mapMarkers = [];
+        let editIndex = -1;
+
+        async function init() {
+            try {
+                const response = await fetch('data/processed_landscape_data.json');
+                allData = await response.json();
+                renderAnalytics(allData);
+                renderTable(allData);
+                renderMap(allData);
+                setupListeners();
+            } catch (e) {
+                console.error("Data Load Error", e);
+            }
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.view').forEach(v => {
+                v.classList.remove('active');
+                if (v.id === 'map-view') v.style.display = 'none';
+            });
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+            const targetView = document.getElementById(`${viewId}-view`);
+            targetView.classList.add('active');
+            if (viewId === 'map') targetView.style.display = 'flex';
+            
+            event.currentTarget.classList.add('active');
+            
+            // Update page title
+            const title = viewId === 'analytics' ? 'Analytics Overview' : 
+                          viewId === 'map' ? 'Global Map View' : 'Detailed Research Data';
+            document.getElementById('pageTitle').innerText = title;
+
+            if (viewId === 'map') {
+                setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 300);
+            }
+        }
+
+        function toggleSidebar() {
+            if (window.innerWidth <= 768) {
+                document.querySelector('aside').classList.toggle('mobile-open');
+                const overlay = document.querySelector('.sidebar-overlay');
+                if (overlay) overlay.classList.toggle('active');
+            } else {
+                document.querySelector('aside').classList.toggle('collapsed');
+            }
+        }
+
+        function renderAnalytics(data) {
+            document.getElementById('stat-total').innerText = data.length;
+            const countries = new Set(data.map(d => d.Location)).size;
+            document.getElementById('stat-countries').innerText = countries;
+
+            const platforms = new Set(data.map(d => d.Platform)).size;
+            document.getElementById('stat-platforms').innerText = platforms;
+
+            const catMap = {};
+            data.forEach(d => catMap[d.Category] = (catMap[d.Category] || 0) + 1);
+            const topCat = Object.entries(catMap).sort((a, b) => b[1] - a[1])[0];
+            document.getElementById('stat-top-cat').innerText = topCat ? topCat[0] : 'N/A';
+
+            renderCharts(data);
+        }
+
+        function renderCharts(data) {
+            const focusMap = {};
+            const countryMap = {};
+            const regionMap = {};
+            const levelMap = {};
+
+            data.forEach(d => {
+                const foci = d["Focus Area"].split(',');
+                foci.forEach(f => {
+                    f = f.trim();
+                    focusMap[f] = (focusMap[f] || 0) + 1;
+                });
+                if (d.Country) countryMap[d.Country] = (countryMap[d.Country] || 0) + 1;
+                if (d.Region) regionMap[d.Region] = (regionMap[d.Region] || 0) + 1;
+                if (d.Level) levelMap[d.Level] = (levelMap[d.Level] || 0) + 1;
+            });
+
+            const sortedCountries = Object.entries(countryMap)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            const countryLabels = sortedCountries.map(x => x[0]);
+            const countryData = sortedCountries.map(x => x[1]);
+
+            if (charts.focus) charts.focus.destroy();
+            if (charts.country) charts.country.destroy();
+            if (charts.region) charts.region.destroy();
+            if (charts.level) charts.level.destroy();
+
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            boxWidth: 12,
+                            font: { size: 11, family: "'Inter', sans-serif" },
+                            padding: 15
+                        }
+                    }
+                },
+                layout: {
+                    padding: { top: 10, bottom: 10, left: 10, right: 10 }
+                }
+            };
+
+            charts.focus = new Chart(document.getElementById('focusChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(focusMap),
+                    datasets: [{
+                        label: 'Courses',
+                        data: Object.values(focusMap),
+                        backgroundColor: '#0969da',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f0f0f0' }, ticks: { font: { size: 10 } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45, minRotation: 45 } }
+                    }
+                }
+            });
+
+            charts.country = new Chart(document.getElementById('countryChart'), {
+                type: 'bar',
+                data: {
+                    labels: countryLabels,
+                    datasets: [{
+                        label: 'Courses',
+                        data: countryData,
+                        backgroundColor: '#1a7f37',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    ...commonOptions,
+                    indexAxis: 'y',
+                    scales: {
+                        x: { beginAtZero: true, grid: { color: '#f0f0f0' }, ticks: { font: { size: 10 } } },
+                        y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                    }
+                }
+            });
+
+            charts.region = new Chart(document.getElementById('regionChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(regionMap),
+                    datasets: [{
+                        data: Object.values(regionMap),
+                        backgroundColor: ['#0969da', '#1a7f37', '#cf222e', '#d29922', '#8250df', '#bf3989', '#57606a'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { ...commonOptions, cutout: '60%' }
+            });
+
+            charts.level = new Chart(document.getElementById('levelChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(levelMap),
+                    datasets: [{
+                        data: Object.values(levelMap),
+                        backgroundColor: ['#8250df', '#bf3989', '#d29922'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { ...commonOptions, cutout: '60%' }
+            });
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = data.map((d) => {
+                const realIndex = allData.indexOf(d);
+                const actionBtn = d.Links && d.Links.trim() !== '' 
+                    ? `<a href="${d.Links}" target="_blank" class="link-btn" style="padding: 4px 8px; font-size: 12px; margin-right: 4px;">Link</a>` 
+                    : ``;
+                const editBtn = `<button onclick="editCourse(${realIndex})" class="link-btn" style="background:#d29922; border:none; padding:4px 8px; font-size:12px; cursor:pointer; margin-right:4px;">Edit</button>`;
+                const deleteBtn = `<button onclick="deleteCourse(${realIndex})" class="link-btn" style="background:#cf222e; border:none; padding:4px 8px; font-size:12px; cursor:pointer;">Delete</button>`;
+                return `
+                <tr>
+                    <td contenteditable="true" onblur="updateField(${realIndex}, 'University', this.innerText)" style="border-bottom: 1px dashed #ccc;"><strong>${d.University}</strong></td>
+                    <td contenteditable="true" onblur="updateField(${realIndex}, 'Course Title', this.innerText)" style="border-bottom: 1px dashed #ccc;">${d["Course Title"]}</td>
+                    <td contenteditable="true" onblur="updateField(${realIndex}, 'Level', this.innerText)" style="border-bottom: 1px dashed #ccc;"><span class="badge">${d.Level}</span></td>
+                    <td contenteditable="true" onblur="updateField(${realIndex}, 'Location', this.innerText)" style="border-bottom: 1px dashed #ccc;">${d.Location}</td>
+                    <td contenteditable="true" onblur="updateField(${realIndex}, 'Source', this.innerText)" style="border-bottom: 1px dashed #ccc;">${d.Source || 'Official Kotlin Site'}</td>
+                    <td style="min-width: 140px;">${actionBtn}${editBtn}${deleteBtn}</td>
+                </tr>
+            `}).join('');
+        }
+
+        async function persistData() {
+            try {
+                const response = await fetch('/api/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(allData)
+                });
+                if (!response.ok) console.error('Failed to save data permanently');
+            } catch (e) {
+                console.error('Save API not reachable. Data only saved in memory.', e);
+            }
+        }
+
+        function updateField(index, field, value) {
+            allData[index][field] = value;
+            persistData();
+        }
+
+        function openModal() { 
+            editIndex = -1;
+            document.getElementById('newUni').value = "";
+            document.getElementById('newTitle').value = "";
+            document.getElementById('newLevel').value = "";
+            document.getElementById('newLocation').value = "";
+            document.getElementById('newLat').value = "";
+            document.getElementById('newLng').value = "";
+            document.getElementById('newLink').value = "";
+            document.getElementById('courseModal').style.display = 'flex'; 
+        }
+
+        function editCourse(index) {
+            editIndex = index;
+            const d = allData[index];
+            document.getElementById('newUni').value = d.University || "";
+            document.getElementById('newTitle').value = d["Course Title"] || "";
+            document.getElementById('newLevel').value = d.Level || "";
+            document.getElementById('newLocation').value = d.Location || "";
+            document.getElementById('newLat').value = d.Latitude || "";
+            document.getElementById('newLng').value = d.Longitude || "";
+            document.getElementById('newLink').value = d.Links || "";
+            document.getElementById('courseModal').style.display = 'flex';
+        }
+
+        function deleteCourse(index) {
+            if (confirm("Are you sure you want to delete this course?")) {
+                allData.splice(index, 1);
+                persistData();
+                applyFilters();
+            }
+        }
+
+        function closeModal() { document.getElementById('courseModal').style.display = 'none'; }
+
+        function saveNewCourse() {
+            const courseData = {
+                "University": document.getElementById('newUni').value || "Unknown",
+                "Course Title": document.getElementById('newTitle').value || "New Course",
+                "Focus Area": "General",
+                "Level": document.getElementById('newLevel').value || "Beginner",
+                "Location": document.getElementById('newLocation').value || "Online",
+                "Country": "Global",
+                "Region": "Global",
+                "Category": "Professional",
+                "Platform": "Direct",
+                "Source": "Manual",
+                "Latitude": document.getElementById('newLat').value || "",
+                "Longitude": document.getElementById('newLng').value || "",
+                "Links": document.getElementById('newLink').value || "",
+                "Description": "Manually added via Dashboard"
+            };
+
+            if (editIndex >= 0) {
+                allData[editIndex] = { ...allData[editIndex], ...courseData };
+            } else {
+                allData.push(courseData);
+            }
+            
+            closeModal();
+            persistData();
+            applyFilters();
+        }
+
+        function exportManualCSV() {
+            const manualCourses = allData.filter(d => d.Source === 'Manual');
+            if (manualCourses.length === 0) {
+                // Ensure manual entry error continues correctly...
+                alert("No manually added courses found! Add a course first to export.");
+                return;
+            }
+            
+            const headers = ["University","Course Title","Focus Area","Level","Location","Country","Region","Category","Platform","Source","Latitude","Longitude","Links","Description"];
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
+            csvContent += headers.join(",") + "\r\n";
+            
+            manualCourses.forEach(row => {
+                const rowData = headers.map(h => {
+                    let cell = row[h] === undefined || row[h] === null ? "" : String(row[h]);
+                    cell = cell.replace(/"/g, '""');
+                    if (cell.includes(",") || cell.includes('"') || cell.includes("\n")) {
+                        cell = `"${cell}"`;
+                    }
+                    return cell;
+                });
+                csvContent += rowData.join(",") + "\r\n";
+            });
+
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", encodeURI(csvContent));
+            dlAnchorElem.setAttribute("download", "manual_courses.csv");
+            dlAnchorElem.click();
+        }
+
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(allData, null, 2));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "processed_landscape_data.json");
+            dlAnchorElem.click();
+        }
+
+        function handleExport() {
+            const select = document.getElementById('exportSelect');
+            const val = select.value;
+            select.value = ""; // Reset dropdown
+            if (val === 'json') {
+                exportJSON();
+            } else if (val === 'csv') {
+                exportManualCSV();
+            }
+        }
+
+        function setupListeners() {
+            const inputs = ['searchInput', 'catFilter', 'levelFilter', 'sourceFilter'];
+            inputs.forEach(id => {
+                document.getElementById(id).addEventListener('input', applyFilters);
+            });
+        }
+
+        function applyFilters() {
+            const s = document.getElementById('searchInput').value.toLowerCase();
+            const c = document.getElementById('catFilter').value;
+            const l = document.getElementById('levelFilter').value;
+            const src = document.getElementById('sourceFilter').value;
+
+            const filtered = allData.filter(d => {
+                const matchesSearch = d.University.toLowerCase().includes(s) ||
+                    d["Course Title"].toLowerCase().includes(s) ||
+                    d.Location.toLowerCase().includes(s);
+                const matchesCat = c === 'all' || d.Category === c;
+                const matchesLevel = l === 'all' || d.Level === l;
+                const matchesSource = src === 'all' || (d.Source || 'Official Kotlin Site') === src;
+                return matchesSearch && matchesCat && matchesLevel && matchesSource;
+            });
+
+            renderAnalytics(filtered);
+            renderTable(filtered);
+            if (typeof renderMap === 'function') renderMap(filtered);
+        }
+
+        function renderMap(data) {
+            if (!mapInstance) {
+                mapInstance = L.map('courseMap').setView([30, 0], 2);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(mapInstance);
+            }
+            
+            mapMarkers.forEach(m => mapInstance.removeLayer(m));
+            mapMarkers = [];
+
+            data.forEach(d => {
+                if (d.Latitude && d.Longitude && !isNaN(parseFloat(d.Latitude)) && !isNaN(parseFloat(d.Longitude))) {
+                    const lat = parseFloat(d.Latitude);
+                    const lng = parseFloat(d.Longitude);
+                    const marker = L.circleMarker([lat, lng], {
+                        radius: 5,
+                        fillColor: "#0969da",
+                        color: "#ffffff",
+                        weight: 1,
+                        opacity: 1,
+                        fillOpacity: 0.8
+                    }).addTo(mapInstance)
+                        .bindPopup(`<strong>${d.University}</strong><br/>${d["Course Title"]}<br/><i style="color:#57606a;">${d.Location}</i>`);
+                    mapMarkers.push(marker);
+                }
+            });
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
